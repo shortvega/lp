@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP Depth Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+:root {
+  --bg:#f4f5f7; --sf:#fff; --sf2:#f9fafb;
+  --bd:#e2e5ea; --bd2:#cbd0d8;
+  --tx:#111827; --tx2:#374151; --mu:#6b7280; --mu2:#9ca3af;
+  --lp1:#1a6fc4; --lp1bg:#eff6ff; --lp1bd:#bfdbfe;
+  --lp2:#0e7c4a; --lp2bg:#f0fdf4; --lp2bd:#bbf7d0;
+  --lp3:#c05621; --lp3bg:#fff7ed; --lp3bd:#fed7aa;
+  --pos:#0e7c4a; --neg:#b91c1c;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--tx);font-family:'Inter',sans-serif;font-size:13px;}
+
+/* TOP BAR */
+.topbar{background:var(--sf);border-bottom:1px solid var(--bd);padding:9px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.app-title{font-size:14px;font-weight:700;}
+.app-badge{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--lp1);background:var(--lp1bg);border:1px solid var(--lp1bd);border-radius:4px;padding:2px 7px;}
+.sep{width:1px;height:26px;background:var(--bd);margin:0 2px;}
+.pf{display:flex;align-items:center;gap:5px;}
+.pf-lbl{font-size:10px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;}
+.topbar input{background:var(--sf2);border:1px solid var(--bd2);color:var(--tx);padding:5px 8px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;-moz-appearance:textfield;}
+.topbar input[type=text]{width:62px;}
+.topbar input[type=number]{width:100px;}
+.topbar input:focus{border-color:var(--lp1);box-shadow:0 0 0 2px rgba(26,111,196,.12);}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;}
+.btn-go{margin-left:auto;padding:7px 20px;border:none;border-radius:6px;background:var(--lp1);color:#fff;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s;}
+.btn-go:hover{background:#145ea8;}
+
+/* LP STRIP */
+.lpstrip{background:var(--sf);border-bottom:1px solid var(--bd);padding:10px 20px;display:flex;gap:10px;flex-wrap:wrap;}
+.lpc{border:1.5px solid var(--bd2);border-radius:8px;padding:10px 13px;background:var(--sf2);min-width:210px;flex:1;max-width:300px;opacity:.5;transition:all .2s;}
+.lpc.on{opacity:1;}
+.lpc.lp1{--cc:var(--lp1);--cbg:var(--lp1bg);--cbd:var(--lp1bd);}
+.lpc.lp2{--cc:var(--lp2);--cbg:var(--lp2bg);--cbd:var(--lp2bd);}
+.lpc.lp3{--cc:var(--lp3);--cbg:var(--lp3bg);--cbd:var(--lp3bd);}
+.lpc.on{border-color:var(--cbd);background:var(--cbg);}
+.lpc-hd{display:flex;align-items:center;gap:7px;margin-bottom:8px;}
+.ldot{width:8px;height:8px;border-radius:50%;background:var(--cc);flex-shrink:0;}
+.lname{font-size:11px;font-weight:700;color:var(--cc);}
+.lbadge{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:1px 5px;border-radius:3px;border:1px solid var(--cbd);color:var(--cc);background:var(--sf);margin-left:2px;}
+.tog{position:relative;width:32px;height:18px;cursor:pointer;flex-shrink:0;}
+.tog input{opacity:0;width:0;height:0;}
+.tog-t{position:absolute;inset:0;background:#d1d5db;border-radius:20px;transition:.2s;}
+.tog-k{position:absolute;width:12px;height:12px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25);}
+.tog input:checked~.tog-t{background:var(--cc);}
+.tog input:checked~.tog-k{transform:translateX(14px);}
+.lpc-hd .tog{margin-left:auto;}
+.lfg{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.lf{display:flex;flex-direction:column;gap:2px;}
+.lfl{font-size:9px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;}
+.lf input{background:#fff;border:1px solid var(--bd2);color:var(--tx);padding:4px 7px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:11px;outline:none;-moz-appearance:textfield;width:100%;}
+.lf input:focus{border-color:var(--cc);}
+.lpc:not(.on) .lf input{background:var(--sf2);}
+.sided-hint{font-size:9px;color:var(--mu2);margin-top:4px;font-style:italic;display:none;}
+.dn-row{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:7px;border-top:1px solid var(--bd);}
+.dn-lbl{font-size:9px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;}
+.dn-row .tog{margin-left:0;}
+
+/* MAIN */
+.main{padding:16px 20px;display:flex;flex-direction:column;gap:14px;}
+.scrow{display:flex;gap:10px;flex-wrap:wrap;}
+.sc{background:var(--sf);border:1px solid var(--bd);border-radius:7px;padding:10px 15px;flex:1;min-width:120px;}
+.sc-lbl{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--mu);margin-bottom:3px;}
+.sc-val{font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:600;}
+.panel{background:var(--sf);border:1px solid var(--bd);border-radius:8px;overflow:hidden;}
+.ph{padding:9px 15px;border-bottom:1px solid var(--bd);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--mu);display:flex;align-items:center;gap:6px;}
+.ph .sub{font-weight:400;text-transform:none;letter-spacing:0;color:var(--mu2);font-size:10px;}
+
+/* BOTTOM ROW: depth + chart side by side */
+.bottom-row{display:flex;gap:14px;align-items:flex-start;}
+.bottom-row .depth-panel{flex:0 0 auto;}
+.bottom-row .chart-panel{flex:1;min-width:0;}
+.cw{position:relative;height:300px;padding:12px;}
+
+/* DEPTH TABLE */
+table.dep{border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:11px;width:auto;}
+table.dep thead th{background:var(--sf2);color:var(--mu);font-size:10px;font-weight:600;letter-spacing:.5px;padding:6px 12px;border-bottom:2px solid var(--bd2);text-align:right;white-space:nowrap;}
+table.dep thead th:first-child{text-align:left;width:75px;}
+table.dep thead th:nth-child(2){width:85px;}
+table.dep thead th:nth-child(3){width:145px;}
+table.dep thead th:nth-child(4){width:85px;}
+table.dep thead th:nth-child(5){width:85px;}
+table.dep thead th:nth-child(6){width:55px;}
+table.dep tbody td{padding:4px 12px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx2);}
+table.dep tbody td:first-child{text-align:left;font-weight:600;color:var(--tx);}
+table.dep tbody tr:last-child td{border-bottom:none;}
+table.dep .tot{font-weight:700;color:var(--tx);}
+.shade{background:#f3f4f6 !important;}
+
+.lpc.opt{--cc:#7c3aed;--cbg:#f5f3ff;--cbd:#ddd6fe;}
+.pct-inp{background:#fff;border:1px solid var(--bd2);color:var(--mu);padding:3px 7px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:10px;outline:none;width:100%;margin-top:3px;}
+.pct-inp:focus{border-color:var(--cc);}
+.lpc:not(.on) .pct-inp{background:var(--sf2);}
+
+.lpc.iv-card{--cc:#7c3aed;--cbg:#f5f3ff;--cbd:#ddd6fe;border-color:var(--cbd);background:var(--cbg);opacity:1;min-width:230px;}
+table.iv-tbl{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:10px;}
+table.iv-tbl th{color:var(--mu);font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;padding:3px 6px;border-bottom:1px solid var(--cbd);text-align:right;}
+table.iv-tbl th:first-child{text-align:left;}
+table.iv-tbl td{padding:3px 6px;text-align:right;border-bottom:1px solid rgba(221,214,254,.5);color:var(--tx2);}
+table.iv-tbl td:first-child{text-align:left;font-weight:600;color:#7c3aed;}
+table.iv-tbl tr:last-child td{border-bottom:none;}
+
+/* COMP TABLE */
+table.comp{border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:11px;width:100%;}
+table.comp th{background:var(--sf2);color:var(--mu);font-size:10px;font-weight:600;letter-spacing:.5px;padding:6px 14px;border-bottom:2px solid var(--bd2);text-align:right;white-space:nowrap;}
+table.comp th:first-child{text-align:left;}
+table.comp td{padding:5px 14px;text-align:right;border-bottom:1px solid var(--bd);color:var(--tx2);}
+table.comp td:first-child{text-align:left;font-weight:600;color:var(--tx);}
+table.comp tr:last-child td{border-bottom:none;}
+table.comp .hi{color:var(--lp1);font-weight:600;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="app-title">LP Depth Analyzer</span>
+  <span class="app-badge">UniV3</span>
+  <div class="sep"></div>
+  <div class="pf"><span class="pf-lbl">Token A</span><input type="text" id="tokenA" value="BTC"></div>
+  <div class="pf"><span class="pf-lbl">/ B</span><input type="text" id="tokenB" value="USD"></div>
+  <div class="pf"><span class="pf-lbl">Spot</span><input type="number" id="spot" value="100000"></div>
+  <button class="btn-go" onclick="compute()">&#9654; Compute</button>
+</div>
+
+<div class="lpstrip">
+  <!-- LP 1 -->
+  <div class="lpc lp1 on" id="card-lp1">
+    <div class="lpc-hd">
+      <div class="ldot"></div>
+      <span class="lname">LP 1</span>
+      <span class="lbadge" id="badge-lp1">active</span>
+      <label class="tog"><input type="checkbox" id="en-lp1" checked onchange="updCard(1)"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+    <div class="lfg">
+      <div class="lf">
+        <span class="lfl">Lower $</span>
+        <input type="number" id="lp1-lo" value="95000" oninput="syncPct(1,'lo')">
+        <input type="text" id="lp1-lo-pct" class="pct-inp" placeholder="-5%" oninput="syncPx(1,'lo')">
+      </div>
+      <div class="lf">
+        <span class="lfl">Upper $</span>
+        <input type="number" id="lp1-hi" value="105000" oninput="syncPct(1,'hi')">
+        <input type="text" id="lp1-hi-pct" class="pct-inp" placeholder="+5%" oninput="syncPx(1,'hi')">
+      </div>
+      <div class="lf" style="grid-column:1/-1"><span class="lfl">Notional USD</span><input type="number" id="lp1-n" value="500000"></div>
+    </div>
+    <div class="dn-row">
+      <span class="dn-lbl">Delta neutral</span>
+      <label class="tog"><input type="checkbox" id="dn-lp1"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+    <div class="sided-hint" id="hint-lp1"></div>
+  </div>
+  <!-- LP 2 -->
+  <div class="lpc lp2" id="card-lp2">
+    <div class="lpc-hd">
+      <div class="ldot"></div>
+      <span class="lname">LP 2</span>
+      <span class="lbadge" id="badge-lp2">active</span>
+      <label class="tog"><input type="checkbox" id="en-lp2" onchange="updCard(2)"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+    <div class="lfg">
+      <div class="lf">
+        <span class="lfl">Lower $</span>
+        <input type="number" id="lp2-lo" value="90000" oninput="syncPct(2,'lo')">
+        <input type="text" id="lp2-lo-pct" class="pct-inp" placeholder="-10%" oninput="syncPx(2,'lo')">
+      </div>
+      <div class="lf">
+        <span class="lfl">Upper $</span>
+        <input type="number" id="lp2-hi" value="110000" oninput="syncPct(2,'hi')">
+        <input type="text" id="lp2-hi-pct" class="pct-inp" placeholder="+10%" oninput="syncPx(2,'hi')">
+      </div>
+      <div class="lf" style="grid-column:1/-1"><span class="lfl">Notional USD</span><input type="number" id="lp2-n" value="300000"></div>
+    </div>
+    <div class="dn-row">
+      <span class="dn-lbl">Delta neutral</span>
+      <label class="tog"><input type="checkbox" id="dn-lp2"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+    <div class="sided-hint" id="hint-lp2"></div>
+  </div>
+  <!-- LP 3 -->
+  <div class="lpc lp3" id="card-lp3">
+    <div class="lpc-hd">
+      <div class="ldot"></div>
+      <span class="lname">LP 3 / Range Order</span>
+      <span class="lbadge" id="badge-lp3">active</span>
+      <label class="tog"><input type="checkbox" id="en-lp3" onchange="updCard(3)"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+    <div class="lfg">
+      <div class="lf">
+        <span class="lfl">Lower $</span>
+        <input type="number" id="lp3-lo" value="95500" oninput="syncPct(3,'lo')">
+        <input type="text" id="lp3-lo-pct" class="pct-inp" oninput="syncPx(3,'lo')">
+      </div>
+      <div class="lf">
+        <span class="lfl">Upper $</span>
+        <input type="number" id="lp3-hi" value="96000" oninput="syncPct(3,'hi')">
+        <input type="text" id="lp3-hi-pct" class="pct-inp" oninput="syncPx(3,'hi')">
+      </div>
+      <div class="lf" style="grid-column:1/-1"><span class="lfl">Notional USD</span><input type="number" id="lp3-n" value="50000"></div>
+    </div>
+    <div class="dn-row">
+      <span class="dn-lbl">Delta neutral</span>
+      <label class="tog"><input type="checkbox" id="dn-lp3"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+    <div class="sided-hint" id="hint-lp3"></div>
+  </div>
+  <!-- OPTION -->
+  <div class="lpc opt on" id="card-opt">
+    <div class="lpc-hd">
+      <div class="ldot"></div>
+      <span class="lname">Option Hedge</span>
+      <label class="tog"><input type="checkbox" id="en-opt" checked onchange="updCard('opt')"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+    <div class="lfg">
+      <div class="lf">
+        <span class="lfl">Type</span>
+        <select id="opt-type" style="background:#fff;border:1px solid var(--bd2);color:var(--tx);padding:4px 7px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:11px;outline:none;width:100%;" onchange="updOptPrem()">
+          <option value="call" selected>Call</option>
+          <option value="put">Put</option>
+        </select>
+      </div>
+      <div class="lf">
+        <span class="lfl">IV %</span>
+        <input type="number" id="opt-iv" value="60" oninput="updOptPrem()">
+      </div>
+      <div class="lf">
+        <span class="lfl">Strike $</span>
+        <input type="number" id="opt-strike" value="105000" oninput="syncOptPct(); updOptPrem()">
+        <input type="text" id="opt-strike-pct" class="pct-inp" placeholder="+5%" oninput="syncOptPx(); updOptPrem()">
+      </div>
+      <div class="lf">
+        <span class="lfl">Expiry (days)</span>
+        <input type="number" id="opt-days" value="30" oninput="updOptPrem()">
+      </div>
+      <div class="lf" style="grid-column:1/-1">
+        <span class="lfl">Notional (tokens)</span>
+        <input type="number" id="opt-n" value="5" step="0.1">
+      </div>
+      <div class="lf" style="grid-column:1/-1">
+        <span class="lfl">BS Total Premium</span>
+        <input type="text" id="opt-prem-display" readonly style="background:var(--sf2);color:var(--mu);cursor:default;">
+      </div>
+    </div>
+    <div class="dn-row">
+      <span class="dn-lbl">Delta neutral</span>
+      <label class="tog"><input type="checkbox" id="dn-opt"><div class="tog-t"></div><div class="tog-k"></div></label>
+    </div>
+  </div>
+
+  <!-- IV STATS -->
+  <div class="lpc iv-card on" id="card-iv">
+    <div class="lpc-hd">
+      <div class="ldot" style="background:#7c3aed"></div>
+      <span class="lname" style="color:#7c3aed">IV Move Stats</span>
+    </div>
+    <table class="iv-tbl">
+      <thead>
+        <tr><th>Period</th><th>1&#963; Move</th><th>Range</th></tr>
+      </thead>
+      <tbody id="iv-body"></tbody>
+    </table>
+    <div style="margin-top:8px;border-top:1px solid var(--bd);padding-top:7px;">
+      <div class="lfl" style="margin-bottom:5px">Expected IL by period</div>
+      <table class="iv-tbl">
+        <thead>
+          <tr><th>LP</th><th>1h IL</th><th>8h IL</th><th>1d IL</th></tr>
+        </thead>
+        <tbody id="il-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="scrow" id="stat-row"></div>
+
+  <div class="panel">
+    <div class="ph">LP Composition at Spot</div>
+    <table class="comp">
+      <thead>
+        <tr>
+          <th>Position</th>
+          <th>Range</th>
+          <th>Notional</th>
+          <th id="th-a">Token A ($)</th>
+          <th id="th-b">Token B ($)</th>
+          <th>A %</th>
+          <th>B %</th>
+          <th>vLiq mult</th>
+          <th>Virtual Liq</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="comp-body"></tbody>
+    </table>
+  </div>
+
+  <div class="bottom-row">
+
+    <div class="panel depth-panel">
+      <div class="ph">Liquidity Depth <span class="sub">25bps steps</span></div>
+      <table class="dep">
+        <thead>
+          <tr>
+            <th style="text-align:left">Depth</th>
+            <th>Total Liq</th>
+            <th>Bid / Offer price</th>
+            <th>Bid <span style="font-weight:400;color:var(--mu2)" id="dep-th-a"></span></th>
+            <th>Offer <span style="font-weight:400;color:var(--mu2)" id="dep-th-b"></span></th>
+            <th>LPs</th>
+          </tr>
+        </thead>
+        <tbody id="dep-body"></tbody>
+      </table>
+    </div>
+
+    <div class="panel chart-panel">
+      <div class="ph">Payoff Chart <span class="sub" id="chart-sub">LP P&amp;L vs spot</span></div>
+      <div class="cw"><canvas id="payoffChart"></canvas></div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+// ── MATH ──────────────────────────────────────────────────────────────
+
+function computeL(spot, lo, hi, notional) {
+  const sqA = Math.sqrt(lo), sqB = Math.sqrt(hi), sqS = Math.sqrt(spot);
+  if (spot <= lo) {
+    return notional * sqA * sqB / (spot * (sqB - sqA));
+  } else if (spot >= hi) {
+    return notional / (sqB - sqA);
+  } else {
+    const denom = 2*sqS - sqA - spot/sqB;
+    return denom > 0 ? notional / denom : notional / (sqB - sqA);
+  }
+}
+
+function tokenAmts(spot, lo, hi, L) {
+  const sqA = Math.sqrt(lo), sqB = Math.sqrt(hi), sqS = Math.sqrt(Math.max(spot, 1e-9));
+  let x, y;
+  if (spot <= lo)      { x = L*(sqB-sqA)/(sqA*sqB); y = 0; }
+  else if (spot >= hi) { x = 0; y = L*(sqB-sqA); }
+  else                 { x = L*(sqB-sqS)/(sqS*sqB); y = L*(sqS-sqA); }
+  const xUsd = x*spot, yUsd = y, tot = xUsd+yUsd;
+  return { x, y, xUsd, yUsd, propA: tot>0?xUsd/tot:0, propB: tot>0?yUsd/tot:0, tot };
+}
+
+function virtMult(spot, lo, hi) {
+  if (spot <= lo || spot >= hi) return 0;
+  const Pl = lo/spot, Pu = hi/spot;
+  const denom = 2 - Math.sqrt(Pl) - 1/Math.sqrt(Pu);
+  return denom > 1e-9 ? 2/denom : 0;
+}
+
+function stepDepthUSD(L, pLo, pHi) {
+  return L * (Math.sqrt(pHi) - Math.sqrt(pLo));
+}
+
+// Black-Scholes (rates=0)
+function normCdf(x) {
+  var t = 1/(1+0.2316419*Math.abs(x));
+  var d = 1 - (0.319381530*t - 0.356563782*t*t + 1.781477937*t*t*t
+              - 1.821255978*t*t*t*t + 1.330274429*t*t*t*t*t)
+            * Math.exp(-x*x/2) / Math.sqrt(2*Math.PI);
+  return x >= 0 ? d : 1-d;
+}
+function bsPrice(type, S, K, T, sigma) {
+  if (T <= 0 || sigma <= 0 || S <= 0 || K <= 0) return 0;
+  var sqT = Math.sqrt(T);
+  var d1 = (Math.log(S/K) + 0.5*sigma*sigma*T) / (sigma*sqT);
+  var d2 = d1 - sigma*sqT;
+  if (type === 'call') return S*normCdf(d1) - K*normCdf(d2);
+  return K*normCdf(-d2) - S*normCdf(-d1);
+}
+function bsDelta(type, S, K, T, sigma) {
+  if (T <= 0 || sigma <= 0 || S <= 0 || K <= 0) return type==='call'?1:0;
+  var d1 = (Math.log(S/K) + 0.5*sigma*sigma*T) / (sigma*Math.sqrt(T));
+  return type === 'call' ? normCdf(d1) : normCdf(d1) - 1;
+}
+
+function updOptPrem() {
+  var S      = parseFloat(document.getElementById('spot').value) || 0;
+  var K      = parseFloat(document.getElementById('opt-strike').value) || 0;
+  var iv     = parseFloat(document.getElementById('opt-iv').value) || 0;
+  var days   = parseFloat(document.getElementById('opt-days').value) || 0;
+  var type   = document.getElementById('opt-type').value;
+  var T      = days / 365;
+  var sigma  = iv / 100;
+  var permPerTok = bsPrice(type, S, K, T, sigma);
+  var optN   = parseFloat(document.getElementById('opt-n').value) || 0;
+  var total  = permPerTok * optN;
+  var el     = document.getElementById('opt-prem-display');
+  if (el) el.value = isNaN(total) || total <= 0 ? '--' : '$' + total.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  updIVStats();
+}
+
+// 1-sigma move over period t (years): S * sigma * sqrt(t)
+// Expected IL for UniV3 LP over period t given vol sigma:
+//   Approx IL = 2*(sigma^2 * t) / (1 + sigma^2 * t)  [Taleb/Reiner approximation]
+//   Simpler continuous: E[IL] ~ (sigma^2 * t) / 2  for small moves
+//   We use the closed-form: E[IL] = 2*Phi(sigma*sqrt(t)/2) - 1  relative to notional
+//   i.e. expected fraction lost = 2*N(sigma*sqrt(t/2)) - 1
+// Most practical: E[IL%] ~ sigma^2 * t / 2 * 100  (second-order approximation)
+function updIVStats() {
+  var spot  = parseFloat(document.getElementById('spot').value) || 0;
+  var iv    = parseFloat(document.getElementById('opt-iv').value) || 0;
+  var sigma = iv / 100;
+
+  var ivBody = document.getElementById('iv-body');
+  if (!ivBody || !spot || !sigma) return;
+
+  var HOUR  = 1/(365*24);
+  var HOUR8 = 8/(365*24);
+  var DAY   = 1/365;
+
+  function move1s(t) { return spot * sigma * Math.sqrt(t); }
+  function rangeFmt(t) {
+    var m = move1s(t);
+    return '$'+(spot-m).toLocaleString('en-US',{maximumFractionDigits:0})+' - $'+(spot+m).toLocaleString('en-US',{maximumFractionDigits:0});
+  }
+  function movePct(t) { return (sigma * Math.sqrt(t) * 100).toFixed(3) + '%'; }
+
+  ivBody.innerHTML =
+    '<tr><td>1 hour</td><td>'+movePct(HOUR)+'</td><td>'+rangeFmt(HOUR)+'</td></tr>' +
+    '<tr><td>8 hours</td><td>'+movePct(HOUR8)+'</td><td>'+rangeFmt(HOUR8)+'</td></tr>' +
+    '<tr><td>1 day</td><td>'+movePct(DAY)+'</td><td>'+rangeFmt(DAY)+'</td></tr>';
+
+  // Expected IL per LP: E[IL] ~ sigma^2 * t / 2 (as fraction of notional, second-order)
+  // For LP with range [lo,hi] at spot: only active portion of time matters when in range
+  // We approximate: expected IL = notional * sigma^2 * t / 2
+  var ilBody = document.getElementById('il-body');
+  if (!ilBody) return;
+  ilBody.innerHTML = '';
+
+  var lpsInfo = [1,2,3].map(function(i) {
+    var en = document.getElementById('en-lp'+i).checked;
+    var lo = parseFloat(document.getElementById('lp'+i+'-lo').value) || 0;
+    var hi = parseFloat(document.getElementById('lp'+i+'-hi').value) || 0;
+    var n  = parseFloat(document.getElementById('lp'+i+'-n').value) || 0;
+    return { i:i, en:en, lo:lo, hi:hi, n:n };
+  }).filter(function(lp){ return lp.en && lp.n > 0 && lp.hi > lp.lo; });
+
+  lpsInfo.forEach(function(lp) {
+    // IL fraction estimate using: IL_frac ~ (sigma * sqrt(t))^2 / 2
+    // Then scale by notional
+    var ilH  = lp.n * sigma * sigma * HOUR  / 2;
+    var il8H = lp.n * sigma * sigma * HOUR8 / 2;
+    var ilD  = lp.n * sigma * sigma * DAY   / 2;
+    var tr = ilBody.insertRow();
+    tr.innerHTML =
+      '<td>LP'+lp.i+'</td>' +
+      '<td>'+fmtK(ilH)+'</td>' +
+      '<td>'+fmtK(il8H)+'</td>' +
+      '<td>'+fmtK(ilD)+'</td>';
+  });
+  if (lpsInfo.length === 0) {
+    ilBody.innerHTML = '<tr><td colspan="3" style="color:var(--mu2);text-align:center">no active LPs</td></tr>';
+  }
+}
+
+function lpPnL(spot, lo, hi, n, spot0, dn) {
+  const es = spot0 <= lo ? lo*1.0001 : spot0 >= hi ? hi*0.9999 : spot0;
+  const L = computeL(es, lo, hi, n);
+  const init = tokenAmts(spot0, lo, hi, L);
+  const curr = tokenAmts(spot,  lo, hi, L);
+  const raw  = curr.tot - init.tot;
+  if (!dn) return raw;
+  return raw - init.x * (spot - spot0);
+}
+
+// ── FORMAT ──────────────────────────────────────────────────────────
+
+function fmtK(n) {
+  if (n == null || isNaN(n)) return '--';
+  const a = Math.abs(n);
+  const s = n < 0 ? '-' : '';
+  if (a >= 1e9) return s+'$'+(a/1e9).toFixed(2)+'B';
+  if (a >= 1e6) return s+'$'+(a/1e6).toFixed(2)+'M';
+  if (a >= 1e3) return s+'$'+(a/1e3).toFixed(1)+'K';
+  return s+'$'+a.toFixed(0);
+}
+function fmtP(n, dp) { return n.toFixed(dp == null ? 2 : dp) + '%'; }
+function fmtPx(n) { return '$' + Math.round(n).toLocaleString(); }
+
+// ── UI ──────────────────────────────────────────────────────────────
+
+function updCard(i) {
+  var id = i === 'opt' ? 'card-opt' : 'card-lp'+i;
+  var en = document.getElementById(i === 'opt' ? 'en-opt' : 'en-lp'+i).checked;
+  var card = document.getElementById(id);
+  if (en) card.classList.add('on'); else card.classList.remove('on');
+}
+
+function updBadge(i) {
+  var spot = parseFloat(document.getElementById('spot').value) || 0;
+  var lo   = parseFloat(document.getElementById('lp'+i+'-lo').value) || 0;
+  var hi   = parseFloat(document.getElementById('lp'+i+'-hi').value) || 0;
+  var tA   = document.getElementById('tokenA').value || 'A';
+  var tB   = document.getElementById('tokenB').value || 'B';
+  var badge = document.getElementById('badge-lp'+i);
+  var hint  = document.getElementById('hint-lp'+i);
+  if (spot <= lo) {
+    badge.textContent = 'range order ('+tA+')';
+    hint.style.display = 'block';
+    hint.textContent = 'Range above spot - 100% '+tA+' at entry';
+  } else if (spot >= hi) {
+    badge.textContent = 'range order ('+tB+')';
+    hint.style.display = 'block';
+    hint.textContent = 'Range below spot - 100% '+tB+' at entry';
+  } else {
+    badge.textContent = 'active';
+    hint.style.display = 'none';
+  }
+}
+
+// Parse a pct string like "-5", "-5%", "5%", "+5%" -> number (e.g. -5)
+function parsePct(str) {
+  if (!str) return NaN;
+  var s = str.replace('%','').replace('+','').trim();
+  return parseFloat(s);
+}
+
+// When price field changes -> update the % field below it
+function syncPct(i, side) {
+  var spot = parseFloat(document.getElementById('spot').value) || 0;
+  var px   = parseFloat(document.getElementById('lp'+i+'-'+side).value);
+  var pctEl = document.getElementById('lp'+i+'-'+side+'-pct');
+  if (!isNaN(px) && spot > 0) {
+    var pct = ((px - spot) / spot) * 100;
+    pctEl.value = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+  }
+  updBadge(i);
+}
+
+// When % field changes -> update the price field above it
+function syncPx(i, side) {
+  var spot   = parseFloat(document.getElementById('spot').value) || 0;
+  var pctStr = document.getElementById('lp'+i+'-'+side+'-pct').value;
+  var pct    = parsePct(pctStr);
+  var pxEl   = document.getElementById('lp'+i+'-'+side);
+  if (!isNaN(pct) && spot > 0) {
+    pxEl.value = (spot * (1 + pct/100)).toFixed(0);
+  }
+  updBadge(i);
+}
+
+function syncOptPct() {
+  var spot = parseFloat(document.getElementById('spot').value) || 0;
+  var px   = parseFloat(document.getElementById('opt-strike').value);
+  var pctEl = document.getElementById('opt-strike-pct');
+  if (!isNaN(px) && spot > 0) {
+    var pct = ((px - spot) / spot) * 100;
+    pctEl.value = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+  }
+}
+
+function syncOptPx() {
+  var spot   = parseFloat(document.getElementById('spot').value) || 0;
+  var pctStr = document.getElementById('opt-strike-pct').value;
+  var pct    = parsePct(pctStr);
+  var pxEl   = document.getElementById('opt-strike');
+  if (!isNaN(pct) && spot > 0) {
+    pxEl.value = (spot * (1 + pct/100)).toFixed(0);
+  }
+}
+
+// Init % fields from current price values on load
+function initPcts() {
+  var spot = parseFloat(document.getElementById('spot').value) || 0;
+  if (!spot) return;
+  [1,2,3].forEach(function(i) {
+    ['lo','hi'].forEach(function(side) {
+      syncPct(i, side);
+    });
+  });
+  syncOptPct();
+}
+
+// ── CHART ──────────────────────────────────────────────────────────
+
+let chartInst = null;
+
+function buildChart(lps, spot) {
+  const STEPS = 80;
+  const pMin = spot * 0.80, pMax = spot * 1.20;
+  const prices = Array.from({length: STEPS+1}, function(_,k) { return pMin + (pMax-pMin)*k/STEPS; });
+  prices.push(spot);
+  prices.sort(function(a,b){return a-b;});
+
+  const clrs = ['#1a6fc4','#0e7c4a','#c05621'];
+  const datasets = [];
+
+  lps.forEach(function(lp, idx) {
+    const dn = document.getElementById('dn-lp'+lp.i).checked;
+    datasets.push({
+      label: 'LP'+lp.i + (dn ? ' (Dn)' : ''),
+      data: prices.map(function(p) { return { x: p, y: lpPnL(p, lp.lo, lp.hi, lp.n, spot, dn) }; }),
+      borderColor: clrs[idx], backgroundColor: 'transparent',
+      borderWidth: 2, pointRadius: 0, tension: 0.3,
+    });
+  });
+
+  if (lps.length > 0) {
+    datasets.push({
+      label: 'LP Total',
+      data: prices.map(function(p) {
+        return { x: p, y: lps.reduce(function(a, lp) {
+          var dn = document.getElementById('dn-lp'+lp.i).checked;
+          return a + lpPnL(p, lp.lo, lp.hi, lp.n, spot, dn);
+        }, 0) };
+      }),
+      borderColor: '#111827', backgroundColor: 'transparent',
+      borderWidth: 2, pointRadius: 0, tension: 0.3,
+      borderDash: [3,2],
+    });
+  }
+
+  var hasDn = lps.some(function(lp){ return document.getElementById('dn-lp'+lp.i).checked; });
+
+  // Option payoff: change in BS value (no premium deducted), optional delta hedge
+  var optOn = document.getElementById('en-opt').checked;
+  if (optOn) {
+    var optType   = document.getElementById('opt-type').value;
+    var optStrike = parseFloat(document.getElementById('opt-strike').value);
+    var optIV     = parseFloat(document.getElementById('opt-iv').value) / 100;
+    var optDays   = parseFloat(document.getElementById('opt-days').value);
+    var optN      = parseFloat(document.getElementById('opt-n').value); // tokens
+    var optDn     = document.getElementById('dn-opt').checked;
+    var T         = optDays / 365;
+    var premAtSpot = bsPrice(optType, spot, optStrike, T, optIV);
+    var deltaAtSpot = bsDelta(optType, spot, optStrike, T, optIV);
+    if (!isNaN(optStrike) && !isNaN(optN) && optN > 0) {
+      datasets.push({
+        label: optType.charAt(0).toUpperCase()+optType.slice(1)+' K=$'+Math.round(optStrike).toLocaleString()+(optDn?' (Dn)':''),
+        data: prices.map(function(p) {
+          var premAtP = bsPrice(optType, p, optStrike, T, optIV);
+          var pnl = (premAtP - premAtSpot) * optN;
+          if (optDn) pnl -= deltaAtSpot * (p - spot) * optN;
+          return { x: p, y: pnl };
+        }),
+        borderColor: '#7c3aed', backgroundColor: 'transparent',
+        borderWidth: 2, pointRadius: 0, tension: 0.2,
+        borderDash: [5,3],
+      });
+      if (optDn) hasDn = true;
+
+      // Net total: all LPs + option
+      datasets.push({
+        label: 'LP + Option Net',
+        data: prices.map(function(p) {
+          var lpSum = lps.reduce(function(a, lp) {
+            var dn = document.getElementById('dn-lp'+lp.i).checked;
+            return a + lpPnL(p, lp.lo, lp.hi, lp.n, spot, dn);
+          }, 0);
+          var premAtP = bsPrice(optType, p, optStrike, T, optIV);
+          var optPnl = (premAtP - premAtSpot) * optN;
+          if (optDn) optPnl -= deltaAtSpot * (p - spot) * optN;
+          return { x: p, y: lpSum + optPnl };
+        }),
+        borderColor: '#111827', backgroundColor: 'rgba(17,24,39,.06)',
+        borderWidth: 2.5, pointRadius: 0, fill: true, tension: 0.3,
+      });
+    }
+  }
+  document.getElementById('chart-sub').textContent =
+    'LP P&L vs spot' + (hasDn ? ' | Dn = delta neutral' : '');
+
+  var ctx = document.getElementById('payoffChart').getContext('2d');
+  if (chartInst) chartInst.destroy();
+  chartInst = new Chart(ctx, {
+    type: 'line',
+    data: { datasets: datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      parsing: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color:'#374151', font:{family:'Inter',size:11}, boxWidth:12, padding:10 }},
+        tooltip: {
+          backgroundColor:'#fff', borderColor:'#e2e5ea', borderWidth:1,
+          titleColor:'#111827', bodyColor:'#374151',
+          titleFont:{family:'JetBrains Mono',size:11},
+          bodyFont:{family:'JetBrains Mono',size:11}, padding:10,
+          callbacks: {
+            title: function(items) { return '$' + Math.round(items[0].parsed.x).toLocaleString(); },
+            label: function(c) { return '  ' + c.dataset.label + ':  ' + fmtK(c.parsed.y); }
+          }
+        }
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          ticks: { color:'#9ca3af', font:{family:'JetBrains Mono',size:9},
+            callback: function(v) { return '$'+(v/1000).toFixed(0)+'K'; } },
+          grid: { color:'#f3f4f6' }
+        },
+        y: {
+          ticks: { color:'#9ca3af', font:{family:'JetBrains Mono',size:10},
+            callback: function(v) { return fmtK(v); } },
+          grid: { color:'#f3f4f6' }
+        }
+      }
+    }
+  });
+}
+
+// ── COMPUTE ──────────────────────────────────────────────────────────
+
+function compute() {
+  var tA   = document.getElementById('tokenA').value || 'BTC';
+  var tB   = document.getElementById('tokenB').value || 'USD';
+  var spot = parseFloat(document.getElementById('spot').value);
+
+  document.getElementById('th-a').textContent = tA + ' ($)';
+  document.getElementById('th-b').textContent = tB + ' ($)';
+  document.getElementById('dep-th-a').textContent = '\u2193' + tA;
+  document.getElementById('dep-th-b').textContent = '\u2191' + tA;
+
+  [1,2,3].forEach(function(i) { updBadge(i); });
+
+  var lps = [1,2,3].map(function(i) {
+    var lo = parseFloat(document.getElementById('lp'+i+'-lo').value);
+    var hi = parseFloat(document.getElementById('lp'+i+'-hi').value);
+    var n  = parseFloat(document.getElementById('lp'+i+'-n').value);
+    var en = document.getElementById('en-lp'+i).checked;
+    var es = spot <= lo ? lo*1.0001 : spot >= hi ? hi*0.9999 : spot;
+    var L  = (en && lo>0 && hi>lo && n>0) ? computeL(es, lo, hi, n) : 0;
+    var M  = (en && lo>0 && hi>lo) ? virtMult(spot, lo, hi) : 0;
+    return { i:i, en:en, lo:lo, hi:hi, n:n, L:L, M:M };
+  }).filter(function(lp) { return lp.en && lp.L > 0; });
+
+  // Composition table
+  var compBody = document.getElementById('comp-body');
+  compBody.innerHTML = '';
+  var clrs = ['var(--lp1)','var(--lp2)','var(--lp3)'];
+  var totalN = 0, totalV = 0;
+
+  lps.forEach(function(lp, idx) {
+    totalN += lp.n;
+    var vl = lp.n * lp.M;
+    totalV += vl;
+    var toks = tokenAmts(spot, lp.lo, lp.hi, lp.L);
+    var status = spot < lp.lo ? 'range order (' + tA + ')' : spot > lp.hi ? 'range order (' + tB + ')' : 'active';
+    var tr = compBody.insertRow();
+    tr.innerHTML =
+      '<td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+clrs[idx]+';margin-right:6px;vertical-align:middle"></span>LP '+lp.i+'</td>' +
+      '<td>'+fmtPx(lp.lo)+' \u2013 '+fmtPx(lp.hi)+'</td>' +
+      '<td>'+fmtK(lp.n)+'</td>' +
+      '<td>'+fmtK(toks.xUsd)+'</td>' +
+      '<td>'+fmtK(toks.yUsd)+'</td>' +
+      '<td>'+fmtP(toks.propA*100,1)+'</td>' +
+      '<td>'+fmtP(toks.propB*100,1)+'</td>' +
+      '<td class="hi">'+(lp.M > 0 ? lp.M.toFixed(1)+'x' : '--')+'</td>' +
+      '<td class="hi">'+(lp.M > 0 ? fmtK(vl) : '--')+'</td>' +
+      '<td>'+status+'</td>';
+  });
+
+  if (lps.length > 1) {
+    var tr = compBody.insertRow();
+    tr.style.fontWeight = '600';
+    tr.style.borderTop = '2px solid var(--bd2)';
+    tr.innerHTML =
+      '<td colspan="2" style="color:var(--mu)">TOTAL</td>' +
+      '<td>'+fmtK(totalN)+'</td>' +
+      '<td colspan="4"></td>' +
+      '<td></td>' +
+      '<td class="hi">'+fmtK(totalV)+'</td>' +
+      '<td></td>';
+  }
+
+  // Stat cards
+  var activeLPs = lps.filter(function(lp) { return spot > lp.lo && spot < lp.hi; });
+  var spotV = activeLPs.reduce(function(a,lp){return a+lp.n*lp.M;},0);
+  var maxBid = lps.reduce(function(a,lp){
+    var hi = spot > lp.hi ? lp.hi : spot;
+    return a + (hi > lp.lo ? stepDepthUSD(lp.L, lp.lo, hi) : 0);
+  },0);
+  var maxOffer = lps.reduce(function(a,lp){
+    var lo = spot < lp.lo ? lp.lo : spot;
+    return a + (lp.hi > lo ? stepDepthUSD(lp.L, lo, lp.hi) : 0);
+  },0);
+
+  document.getElementById('stat-row').innerHTML = [
+    ['TVL', fmtK(totalN), 'var(--lp1)'],
+    ['Active at Spot', activeLPs.length+' / '+lps.length, 'var(--tx)'],
+    ['Spot vLiq', fmtK(spotV), 'var(--lp1)'],
+    ['Max Bid Depth', fmtK(maxBid), 'var(--tx)'],
+    ['Max Offer Depth', fmtK(maxOffer), 'var(--tx)'],
+  ].map(function(d) {
+    return '<div class="sc"><div class="sc-lbl">'+d[0]+'</div><div class="sc-val" style="color:'+d[2]+'">'+d[1]+'</div></div>';
+  }).join('');
+
+  // Depth table
+  var STEP = 0.0025, MAX_STEPS = 80;
+  var displayBps = [25,50,75,100,150,200,250,300,400,500,750,1000];
+  var displaySet = {};
+  displayBps.forEach(function(b){ displaySet[b] = true; });
+
+  var bidCum = 0, bidMap = {};
+  for (var s = 1; s <= MAX_STEPS; s++) {
+    var bps = s*25;
+    var pH = spot*(1-(s-1)*STEP), pL = spot*(1-s*STEP);
+    var dB = 0, nB = [];
+    lps.forEach(function(lp) {
+      var sL = Math.max(pL,lp.lo), sH = Math.min(pH,lp.hi);
+      if (sH>sL){dB+=stepDepthUSD(lp.L,sL,sH); nB.push('LP'+lp.i);}
+    });
+    bidCum += dB;
+    if (displaySet[bps]) bidMap[bps] = {cum:bidCum, price:pL, names:nB.filter(function(v,i,a){return a.indexOf(v)===i;})};
+  }
+
+  var offerCum = 0, offerMap = {};
+  for (var s = 1; s <= MAX_STEPS; s++) {
+    var bps = s*25;
+    var pL = spot*(1+(s-1)*STEP), pH = spot*(1+s*STEP);
+    var dO = 0, nO = [];
+    lps.forEach(function(lp) {
+      var sL = Math.max(pL,lp.lo), sH = Math.min(pH,lp.hi);
+      if (sH>sL){dO+=stepDepthUSD(lp.L,sL,sH); nO.push('LP'+lp.i);}
+    });
+    offerCum += dO;
+    if (displaySet[bps]) offerMap[bps] = {cum:offerCum, price:pH, names:nO.filter(function(v,i,a){return a.indexOf(v)===i;})};
+  }
+
+  var depBody = document.getElementById('dep-body');
+  depBody.innerHTML = '';
+  var shadeSet = {100:true,250:true,500:true};
+
+  displayBps.forEach(function(bps) {
+    var bid   = bidMap[bps]   || {cum:0, price:spot*(1-bps/10000), names:[]};
+    var offer = offerMap[bps] || {cum:0, price:spot*(1+bps/10000), names:[]};
+    var total = bid.cum + offer.cum;
+    var allN  = bid.names.concat(offer.names).filter(function(v,i,a){return a.indexOf(v)===i;});
+    var bPrice = Math.round(bid.price).toLocaleString();
+    var oPrice = Math.round(offer.price).toLocaleString();
+    var tr = depBody.insertRow();
+    if (shadeSet[bps]) tr.className = 'shade';
+    tr.innerHTML =
+      '<td>'+bps+' <span style="color:var(--mu2);font-weight:400">bps</span></td>' +
+      '<td class="tot">'+fmtK(total)+'</td>' +
+      '<td style="color:var(--mu2);font-size:10px">$'+bPrice+' / $'+oPrice+'</td>' +
+      '<td>'+(bid.cum>0?fmtK(bid.cum):'<span style="color:var(--mu2)">--</span>')+'</td>' +
+      '<td>'+(offer.cum>0?fmtK(offer.cum):'<span style="color:var(--mu2)">--</span>')+'</td>' +
+      '<td style="color:var(--mu2);font-size:10px">'+(allN.join(', ')||'--')+'</td>';
+  });
+
+  buildChart(lps, spot);
+  updIVStats();
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  [1,2,3].forEach(function(i){ updCard(i); updBadge(i); });
+  updCard('opt');
+  initPcts();
+  updOptPrem();
+  updIVStats();
+  compute();
+});
+</script>
+</body>
+</html>
